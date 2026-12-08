@@ -48,42 +48,41 @@ Adresi personele WhatsApp ile gönderin.
 - **Android (Chrome):** Adresi açın → sağ üst ⋮ menü → **Ana ekrana ekle / Uygulamayı yükle**.
 - **iPhone (Safari):** Adresi Safari'de açın → alttaki paylaş düğmesi □↑ → **Ana Ekrana Ekle**.
 
-Uygulama ilk açılışta kullanıcı adı ve şifre sorar; bir kez girilir.
+Uygulama ilk açılışta telefon numarası ve şifre sorar; bir kez girilir.
 Çıkış yapmak için sağ üstteki adınıza dokunun → Çıkış yap.
 
 ---
 
-## Kullanıcı girişi ve güvenlik (kullanıcı adı + şifre)
+## Kullanıcı girişi ve güvenlik (telefon numarası + şifre)
 
-Uygulamaya sadece yöneticinin açtığı kullanıcılar girebilir. Ortak şirket şifresi kaldırıldı.
-Her kişinin kendi kullanıcı adı ve şifresi var. Şifreler Firebase'de saklanır, GitHub'da durmaz.
+Uygulamaya sadece yöneticinin eklediği kişiler girebilir. Herkes kendi telefon numarası ve
+yöneticinin verdiği şifreyle girer. SMS gönderilmez, ücretsizdir. Şifreler Firebase'de saklanır,
+GitHub'da durmaz. (Firebase arka planda numarayı `905321234567@yalcintas.app` gibi bir ada çevirir;
+bu gerçek bir e-posta değildir, kimseye e-posta gitmez.)
 
-### Bir kerelik kurulum (sırayla yapın)
+### Bir kerelik kurulum (Firebase konsolu, sırayla)
 
-1. **E-posta/Şifre girişini açın:** Firebase → Authentication → Sign-in method →
-   **E-posta/Şifre (Email/Password)** → Etkinleştir → Kaydet.
-2. **Kurucu yönetici hesabını açın:** Authentication → Users → **Kullanıcı ekle (Add user)**.
-   E-posta: `yonetici@yalcintas.app`, şifre: kendi belirlediğiniz güçlü bir şifre.
-   (Uygulamada kullanıcı adı olarak `yonetici` yazıp bu şifreyle girersiniz.)
-3. **Firestore kurallarını güncelleyin:** Firestore Database → Kurallar (Rules) → içindekileri silin,
-   bu depodaki `firestore.rules` dosyasının içeriğini yapıştırın → **Yayınla**.
-4. **Anonim girişi kapatın:** Authentication → Sign-in method → **Anonim (Anonymous)** → Devre dışı.
-5. Uygulamayı açın, `yonetici` ve şifrenizle girin. Sağ üstteki adınıza dokunun →
-   **Kullanıcıları yönet** → her personel için ad soyad, kullanıcı adı ve şifre girin.
-   Kullanıcı adını ve şifreyi kişiye siz verirsiniz.
+1. **Build → Authentication → Sign-in method → Add new provider → Email/Password** →
+   ilk anahtarı açın (Enable) → **Save**.
+2. **Authentication → Users → Add user**
+   - Email: `90XXXXXXXXXX@yalcintas.app` (kendi numaranız: başında 90, sıfırsız, boşluksuz;
+     örn. 0532 123 45 67 ise `905321234567@yalcintas.app`)
+   - Password: kendi belirlediğiniz şifre (en az 6 karakter) → **Add user**
+3. **Build → Firestore Database → Rules**: içindekileri silin, bu depodaki `firestore.rules`
+   dosyasını yapıştırın, içindeki `90XXXXXXXXXX` yerine 2. adımdaki numaranızı yazın → **Publish**.
+4. **Authentication → Sign-in method → Anonymous** → kapatın → **Save**.
+5. Uygulamayı açın, telefon numaranız ve şifrenizle girin. Sağ üstte adınıza dokunun →
+   **Kullanıcıları yönet** → her personel için ad soyad, telefon numarası, şifre ve yetki girin.
 
 ### Günlük kullanım
 
 - **İşten ayrılan olursa:** Kullanıcıları yönet → kişinin yanındaki **Girişi kapat**.
   Telefonu açık olsa bile hemen veri göremez, kayıt giremez.
-- **Şifresini unutan olursa:** Girişini kapatıp yeni bir kullanıcı adıyla tekrar açın
-  ya da Firebase → Authentication → Users ekranında kişiyi silip aynı adla yeniden ekleyin.
+- **Şifresini unutan olursa:** Firebase → Authentication → Users ekranında o numarayı silin,
+  uygulamada aynı numarayla yeniden ekleyin.
 - **Yetkiler:** *Personel* kayıt girer, sadece kendi girdiği kaydı silebilir.
   *Yönetici* her kaydı silebilir ve kullanıcı ekler/kapatır.
 - Herkes kendi şifresini sağ üstteki adına dokunarak değiştirebilir.
-
-Kurucu kullanıcı adını değiştirmek isterseniz `config.js` içindeki `YONETICI_KULLANICI` ile
-`firestore.rules` içindeki `yonetici@yalcintas.app` adresini birlikte değiştirin.
 
 ## Sonradan değişiklik yapmak
 
@@ -101,7 +100,7 @@ Firebase'in ücretsiz planı (günde 50.000 okuma, 20.000 yazma) bu ölçekteki 
 | Dosya | Ne işe yarar |
 |---|---|
 | index.html | Uygulamanın kendisi |
-| config.js | Firebase bilgileri ve kurucu yönetici kullanıcı adı |
+| config.js | Firebase bağlantı bilgileri |
 | manifest.webmanifest | Telefona yükleme bilgileri (ad, simge, renk) |
 | sw.js | İnternetsiz açılmayı sağlar |
 | icon-192.png, icon-512.png, apple-touch-icon.png | Uygulama simgeleri |

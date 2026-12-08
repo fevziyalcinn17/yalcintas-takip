@@ -315,8 +315,8 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 <div id="giris-ekrani" hidden><form id="loginF" autocomplete="on">
   <img src="icon-192.png" alt="">
   <h2 style="margin:0">Yalçıntaş Hafriyat</h2>
-  <p class="hint">Kullanıcı adınızı ve şifrenizi yöneticiden alın.</p>
-  <label>Kullanıcı adı<input id="lKul" required autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+  <p class="hint">Telefon numaranızla ve yöneticinin verdiği şifreyle girin.</p>
+  <label>Telefon numarası<input id="lKul" required type="tel" inputmode="tel" autocomplete="tel" placeholder="05xx xxx xx xx"></label>
   <label>Şifre<input id="lSifre" type="password" required autocomplete="current-password"></label>
   <button class="pri" id="lBtn">Giriş</button><div id="lMsg"></div>
 </form></div>
@@ -564,17 +564,17 @@ function setRO(){S.canWrite=false;$("kaydet").disabled=true;$("gKaydet").disable
 
 /* ---------- kullanıcı girişi (Firebase e-posta/şifre) ---------- */
 const TRA={"ç":"c","ğ":"g","ı":"i","ö":"o","ş":"s","ü":"u","Ç":"c","Ğ":"g","İ":"i","I":"i","Ö":"o","Ş":"s","Ü":"u"};
-const kulNorm=k=>String(k||"").trim().replace(/[çğıöşüÇĞİIÖŞÜ]/g,c=>TRA[c]).toLowerCase().replace(/\s+/g,".").replace(/[^a-z0-9._-]/g,"");
+const kulNorm=k=>{let d=String(k||"").replace(/\D/g,"");if(d.startsWith("90")&&d.length===12)d=d.slice(2);else if(d.startsWith("0")&&d.length===11)d=d.slice(1);return d.length===10?"90"+d:""};
+const telFmt=n=>{const d=String(n||"").replace(/^90/,"");return d.length===10?`0${d.slice(0,3)} ${d.slice(3,6)} ${d.slice(6,8)} ${d.slice(8)}`:String(n||"")};
 const MAILDOM="@yalcintas.app";
 const mailOf=k=>kulNorm(k)+MAILDOM;
-const kurucuMu=u=>u&&u.email===mailOf(window.YONETICI_KULLANICI||"yonetici");
-function loginScreen(auth){return new Promise(res=>{$("giris-ekrani").hidden=false;const f=$("loginF");f.onsubmit=async e=>{e.preventDefault();const k=kulNorm($("lKul").value);if(!k)return;$("lBtn").disabled=true;$("lMsg").innerHTML="";
+function loginScreen(auth){return new Promise(res=>{$("giris-ekrani").hidden=false;const f=$("loginF");f.onsubmit=async e=>{e.preventDefault();const k=kulNorm($("lKul").value);if(!k){$("lMsg").innerHTML='<div class="msg err">Telefon numarasını 05xx xxx xx xx şeklinde yazın.</div>';return}$("lBtn").disabled=true;$("lMsg").innerHTML="";
  try{const c=await auth.signInWithEmailAndPassword(k+MAILDOM,$("lSifre").value);$("lSifre").value="";res(c.user)}
- catch(err){const c=err&&err.code||"";$("lMsg").innerHTML=`<div class="msg err">${/invalid-credential|wrong-password|user-not-found|invalid-email/.test(c)?"Kullanıcı adı ya da şifre yanlış.":c==="auth/too-many-requests"?"Çok fazla deneme yapıldı. Biraz bekleyip tekrar deneyin.":c==="auth/network-request-failed"?"İnternet bağlantısı yok.":c==="auth/user-disabled"?"Bu hesap kapatılmış.":"Giriş yapılamadı: "+esc(c)}</div>`}
+ catch(err){const c=err&&err.code||"";$("lMsg").innerHTML=`<div class="msg err">${/invalid-credential|wrong-password|user-not-found|invalid-email/.test(c)?"Telefon numarası ya da şifre yanlış.":c==="auth/too-many-requests"?"Çok fazla deneme yapıldı. Biraz bekleyip tekrar deneyin.":c==="auth/network-request-failed"?"İnternet bağlantısı yok.":c==="auth/user-disabled"?"Bu hesap kapatılmış.":"Giriş yapılamadı: "+esc(c)}</div>`}
  finally{$("lBtn").disabled=false}}})}
 async function profil(fs,u){const ref=fs.collection("kullanicilar").doc(u.uid);let d=null;
  try{const x=await ref.get();d=x.exists?x.data():null}catch(e){try{const c=JSON.parse(localStorage.getItem("ylc_profil")||"null");if(c&&c.uid===u.uid)return c}catch(x){}return null}
- if(!d&&kurucuMu(u)){d={ad:"Yönetici",kullanici:kulNorm(window.YONETICI_KULLANICI||"yonetici"),rol:"yonetici",aktif:true,ts:Date.now()};try{await ref.set(d)}catch(e){}}
+ if(!d){const n={ad:"Yönetici",kullanici:String(u.email||"").split("@")[0],rol:"yonetici",aktif:true,ts:Date.now()};try{await Promise.race([ref.set(n),new Promise((_,r)=>setTimeout(()=>r(0),8000))]);d=n}catch(e){}}
  if(d)try{localStorage.setItem("ylc_profil",JSON.stringify({...d,uid:u.uid}))}catch(e){}return d}
 function hesapMenu(){$("dlgIn").innerHTML=`<div class="top"><div><h2 style="margin:0">${esc(S.me)}</h2><span class="hint">${S.rol==="yonetici"?"Yönetici":"Personel"}</span></div><button id="dClose">Kapat</button></div>
  ${S.rol==="yonetici"?`<button class="pri" id="hKul">Kullanıcıları yönet</button>`:""}
@@ -586,20 +586,20 @@ function hesapMenu(){$("dlgIn").innerHTML=`<div class="top"><div><h2 style="marg
 async function kullanicilar(){$("dlgIn").innerHTML=`<div class="top"><h2 style="margin:0">Kullanıcılar</h2><button id="dClose">Kapat</button></div>
  <form id="kuF" class="card grid" style="margin:0" autocomplete="off"><b class="full">Yeni kullanıcı</b>
   <label class="full">Ad soyad<input id="kuAd" required></label>
-  <label>Kullanıcı adı<input id="kuKul" required autocapitalize="none" spellcheck="false" placeholder="örn. ahmet"></label>
+  <label>Telefon numarası<input id="kuKul" required type="tel" inputmode="tel" placeholder="05xx xxx xx xx"></label>
   <label>Şifre<input id="kuSif" required minlength="6" placeholder="en az 6 karakter"></label>
-  <label class="full">Yetki<select id="kuRol"><option value="personel">Personel – giriş yapar, kendi kaydını siler</option><option value="yonetici">Yönetici – her şeyi yapar, kullanıcı ekler</option></select></label>
+  <label class="full">Yetki<select id="kuRol"><option value="personel">Personel – kayıt girer, kendi kaydını siler</option><option value="yonetici">Yönetici – her şeyi yapar, kullanıcı ekler</option></select></label>
   <button class="pri full" id="kuBtn">Kullanıcıyı ekle</button><div class="full" id="kuM"></div></form>
  <div class="list" id="kuL"><div class="empty">Yükleniyor…</div></div>`;if(!$("dlg").open)$("dlg").showModal();
- $("kuKul").addEventListener("input",()=>{$("kuM").innerHTML=$("kuKul").value&&kulNorm($("kuKul").value)!==$("kuKul").value.trim()?`<p class="hint">Giriş adı: <b>${esc(kulNorm($("kuKul").value))}</b></p>`:""});
- $("kuF").onsubmit=async e=>{e.preventDefault();const ad=$("kuAd").value.trim(),k=kulNorm($("kuKul").value),pw=$("kuSif").value,rol=$("kuRol").value;if(!k){$("kuM").innerHTML='<div class="msg err">Kullanıcı adı geçersiz.</div>';return}
+ $("kuKul").addEventListener("input",()=>{const k=kulNorm($("kuKul").value);$("kuM").innerHTML=$("kuKul").value.replace(/\D/g,"").length>=10?(k?`<p class="hint">Giriş numarası: <b>${esc(telFmt(k))}</b></p>`:'<p class="hint">Numara 05xx xxx xx xx şeklinde olmalı.</p>'):""});
+ $("kuF").onsubmit=async e=>{e.preventDefault();const ad=$("kuAd").value.trim(),k=kulNorm($("kuKul").value),pw=$("kuSif").value,rol=$("kuRol").value;if(!k){$("kuM").innerHTML='<div class="msg err">Telefon numarasını 05xx xxx xx xx şeklinde yazın.</div>';return}
   $("kuBtn").disabled=true;let sec;try{sec=firebase.apps.find(a=>a.name==="ekle")||firebase.initializeApp(S.C,"ekle");await sec.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);
    const c=await sec.auth().createUserWithEmailAndPassword(k+MAILDOM,pw);await S.fs.collection("kullanicilar").doc(c.user.uid).set({ad,kullanici:k,rol,aktif:true,ts:Date.now(),by:S.me});await sec.auth().signOut();
-   toast(`${ad} eklendi · kullanıcı adı: ${k}`);kullanicilar()}
-  catch(err){const c=err&&err.code||"";$("kuM").innerHTML=`<div class="msg err">${c==="auth/email-already-in-use"?"Bu kullanıcı adı zaten var. Kapalıysa aşağıdan tekrar açabilirsiniz.":c==="auth/weak-password"?"Şifre en az 6 karakter olmalı.":c==="auth/operation-not-allowed"?"Firebase'de E-posta/Şifre girişi açık değil (README).":c==="permission-denied"?"Kullanıcı ekleme yetkiniz yok.":"Eklenemedi: "+esc(c)}</div>`;try{sec&&await sec.auth().signOut()}catch(x){}}
+   toast(`${ad} eklendi · giriş: ${telFmt(k)}`);kullanicilar()}
+  catch(err){const c=err&&err.code||"";$("kuM").innerHTML=`<div class="msg err">${c==="auth/email-already-in-use"?"Bu numarayla bir kullanıcı zaten var. Kapalıysa aşağıdan tekrar açabilirsiniz.":c==="auth/weak-password"?"Şifre en az 6 karakter olmalı.":c==="auth/operation-not-allowed"?"Firebase'de E-posta/Şifre girişi açık değil (README).":c==="permission-denied"?"Kullanıcı ekleme yetkiniz yok.":"Eklenemedi: "+esc(c)}</div>`;try{sec&&await sec.auth().signOut()}catch(x){}}
   finally{$("kuBtn").disabled=false}};
  try{const q=await S.fs.collection("kullanicilar").get();const l=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.aktif===true)-(a.aktif===true)||String(a.ad).localeCompare(b.ad,"tr"));
-  $("kuL").innerHTML=l.map(x=>`<div class="row" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="t">${esc(x.ad||x.kullanici)}${x.aktif===true?"":' <span class="pill">Kapalı</span>'}</div><div class="s">${esc(x.kullanici)} · ${x.rol==="yonetici"?"Yönetici":"Personel"}</div></div>${x.id===S.uid?'<span class="hint">Siz</span>':`<button class="ghost ${x.aktif===true?"danger":""}" data-ku="${esc(x.id)}" data-ak="${x.aktif===true?"0":"1"}">${x.aktif===true?"Girişi kapat":"Tekrar aç"}</button>`}</div>`).join("")||'<div class="empty">Kullanıcı yok.</div>';
+  $("kuL").innerHTML=l.map(x=>`<div class="row" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="t">${esc(x.ad||x.kullanici)}${x.aktif===true?"":' <span class="pill">Kapalı</span>'}</div><div class="s">${esc(telFmt(x.kullanici))} · ${x.rol==="yonetici"?"Yönetici":"Personel"}</div></div>${x.id===S.uid?'<span class="hint">Siz</span>':`<button class="ghost ${x.aktif===true?"danger":""}" data-ku="${esc(x.id)}" data-ak="${x.aktif===true?"0":"1"}">${x.aktif===true?"Girişi kapat":"Tekrar aç"}</button>`}</div>`).join("")||'<div class="empty">Kullanıcı yok.</div>';
   $("kuL").onclick=async e=>{const b=e.target.closest("[data-ku]");if(!b)return;try{await S.fs.collection("kullanicilar").doc(b.dataset.ku).update({aktif:b.dataset.ak==="1"});toast(b.dataset.ak==="1"?"Kullanıcı tekrar açıldı":"Kullanıcının girişi kapatıldı");kullanicilar()}catch(err){show("Güncellenemedi.","err")}}}
  catch(e){$("kuL").innerHTML='<div class="empty">Liste alınamadı.</div>'}}
 

@@ -8,8 +8,6 @@ window.FIREBASE_CONFIG = {
   appId: "1:55439151229:web:327db8d172ccf98bb36114"
 };
 
-// Kurucu yönetici hesabının kullanıcı adı. Bu hesap Firebase konsolunda
-// "yonetici@yalcintas.app" e-postasıyla açılır (README, Adım 1).
-// Değiştirirseniz firestore.rules içindeki aynı adresi de değiştirin.
-// Şifreler bu dosyada TUTULMAZ; her kullanıcının şifresi Firebase'de saklanır.
-window.YONETICI_KULLANICI = "yonetici";
+// Giriş telefon numarası + şifre ile yapılır. Şifreler bu dosyada TUTULMAZ,
+// Firebase'de saklanır. Kurucu yöneticinin numarası sadece Firebase'deki
+// veritabanı kurallarına yazılır (README).
