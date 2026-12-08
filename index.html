@@ -159,6 +159,20 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .toast svg path{stroke-dasharray:30;stroke-dashoffset:30}
 .toast.show svg path{animation:draw .5s .15s forwards}
 @keyframes draw{to{stroke-dashoffset:0}}
+.gun{display:grid;gap:10px;margin-bottom:14px}
+.gr{background:var(--panel);border-radius:14px;padding:12px;display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px 12px;align-items:center;border-left:6px solid var(--line);transition:border-color .25s}
+.gr.filled{border-left-color:var(--green)}
+.gr>svg{width:64px;height:36px;color:var(--ink)}
+.gr b{font-family:"Barlow Condensed";font-size:21px}
+.gr .was{font-size:13px;color:var(--mute)}.gr .was.dup{color:var(--red);font-weight:600}
+.hrs{grid-column:1/-1;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.hrs input{width:4.2em;flex:none;font:700 24px "Barlow Condensed";text-align:center;padding:6px}
+.hrs .u{font-weight:600;color:var(--mute);margin-right:4px}
+.chip{min-height:44px;padding:0 11px;font-size:16px}
+.chip[aria-pressed=true]{background:var(--yel);border-color:var(--yel);color:var(--yelink)}
+.gr .meta{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.gr .meta input,.gr .meta select{min-height:42px;padding:8px 10px;font-size:15px}
+.tag .bug{font-size:13px;font-weight:600;color:var(--ink)}
 @media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}table{font-size:13px}th,td{padding:8px 4px}.site .figs b{font-size:22px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.kpi::after{transform:none}}
 </style>
@@ -194,11 +208,22 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 <section data-v="giris">
   <h2>Yeni giriş</h2>
   <div class="seg" id="turSeg">
+    <button type="button" data-t="gunluk" aria-pressed="false">⏱ Günlük makine saati</button>
     <button type="button" data-t="calisma" aria-pressed="true">Çalışma / Sefer</button>
     <button type="button" data-t="yakit" aria-pressed="false">Yakıt</button>
     <button type="button" data-t="ariza" aria-pressed="false">Arıza / Bakım</button>
     <button type="button" data-t="malzeme" aria-pressed="false">Malzeme giriş / çıkış</button>
     <button type="button" data-t="not" aria-pressed="false">Şantiye notu</button>
+  </div>
+  <div id="gun" hidden>
+    <div class="card"><div class="grid">
+      <label>Tarih<input type="date" id="gTarih"></label>
+      <label>Hepsine şantiye<select id="gSanAll"></select></label>
+    </div><p class="hint" style="margin-top:10px">Ekskavatör, JCB ve mini ekskavatörlerin o gün kaç saat çalıştığını yazın, sayaç gerekmez. Boş bırakılan makine kaydedilmez.</p></div>
+    <div class="gun" id="gList"></div>
+    <p class="calc" id="gTot" style="margin:0 0 10px"></p>
+    <button class="pri" type="button" id="gKaydet">Saatleri kaydet</button>
+    <div id="gMsg" style="margin-top:10px"></div>
   </div>
   <form id="f" autocomplete="off">
     <div class="card"><h3><span class="n">1</span>Nerede, ne zaman</h3><div class="grid">
@@ -219,8 +244,10 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
       <label>Hava<select id="fHava"><option>Açık</option><option>Bulutlu</option><option>Yağmurlu</option><option>Karlı</option><option>Çamur – iş durdu</option></select></label>
     </div></div>
     <div class="card"><h3><span class="n">3</span><span id="h3c">Çalışma bilgileri</span></h3><div class="grid">
-      <label data-for="calisma yakit"><span id="lBas">Başlangıç saati</span><input type="number" step="0.1" inputmode="decimal" id="fBas"></label>
-      <label data-for="calisma"><span id="lBit">Bitiş saati</span><input type="number" step="0.1" inputmode="decimal" id="fBit"></label>
+      <div class="full" data-for="calisma" id="modBox"><div class="seg" style="margin:0" id="modSeg"><button type="button" data-mod="saat" aria-pressed="true">Sadece çalışma saati</button><button type="button" data-mod="sayac" aria-pressed="false">Sayaç (başlangıç – bitiş)</button></div></div>
+      <label data-for="calisma" class="full" id="lbSure">Çalışılan saat<input id="fSure" inputmode="decimal" placeholder="Örn. 8 veya 7,5"></label>
+      <label data-for="calisma yakit" id="lbBas"><span id="lBas">Başlangıç saati</span><input type="number" step="0.1" inputmode="decimal" id="fBas"></label>
+      <label data-for="calisma" id="lbBit"><span id="lBit">Bitiş saati</span><input type="number" step="0.1" inputmode="decimal" id="fBit"></label>
       <p class="full calc" data-for="calisma" id="calc"></p>
       <label data-for="calisma" class="trk">Sefer sayısı<input type="number" min="0" inputmode="numeric" id="fSefer"></label>
       <label data-for="calisma" class="trk">Tahmini m³<input type="number" min="0" inputmode="decimal" id="fM3"></label>
@@ -332,7 +359,10 @@ const today=()=>ymd(new Date());
 const trDate=s=>{const[y,m,d]=String(s||"").split("-");return d?`${d}.${m}.${y}`:""};
 const fmt=(n,d=0)=>Number(n||0).toLocaleString("tr-TR",{maximumFractionDigits:d});
 const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
-const S={kayit:[],santiye:[],durum:{},db:null,user:null,me:null,canWrite:true,names:{},loaded:false,tur:"calisma",shown:{}};
+const S={kayit:[],santiye:[],durum:{},db:null,user:null,me:null,canWrite:true,names:{},loaded:false,tur:"calisma",mod:"saat",shown:{}};
+const MACH=FLEET.filter(a=>a.u==="saat");
+const num=v=>parseFloat(String(v??"").trim().replace(",","."));
+const machHours=(id,date)=>S.kayit.filter(k=>k.tur==="calisma"&&k.arac===id&&k.tarih===date).reduce((t,k)=>t+diff(k),0);
 
 /* ---------- ui helpers ---------- */
 function go(v){document.querySelectorAll("section[data-v]").forEach(s=>s.classList.toggle("on",s.dataset.v===v));document.querySelectorAll("#nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.go===v));window.scrollTo({top:0,behavior:RM?"auto":"smooth"})}
@@ -343,7 +373,7 @@ function countUp(root){root.querySelectorAll("[data-n]").forEach(el=>{const key=
 const kpi=(k,n,l,d=0,suf="")=>`<div class="kpi"><div class="num" data-k="${k}" data-n="${n}" data-d="${d}" data-s="${esc(suf)}">0</div><span>${l}</span></div>`;
 
 /* ---------- data helpers ---------- */
-function diff(k){const a=parseFloat(k.bas),b=parseFloat(k.bit);return isFinite(a)&&isFinite(b)&&b>=a?b-a:0}
+function diff(k){if(k.sure!=null&&k.sure!=="")return +k.sure>0?+k.sure:0;const a=parseFloat(k.bas),b=parseFloat(k.bit);return isFinite(a)&&isFinite(b)&&b>=a?b-a:0}
 function site(id){return S.santiye.find(x=>x.id===id)}
 function siteName(id){const s=site(id);return s?s.ad:(id?"(silinmiş şantiye)":"—")}
 function person(k){return k.kisi||k.by||""}
@@ -365,14 +395,16 @@ function renderOzet(){const t=today();const s=sums(S.kayit.filter(k=>k.tarih===t
  const c={calisiyor:0,ariza:0,bakim:0};FLEET.forEach(a=>{const x=stat(a.id);if(x in c)c[x]++});
  $("ozetT").textContent="Bugün, "+new Date().toLocaleDateString("tr-TR",{day:"numeric",month:"long",weekday:"long"});
  $("kpis").innerHTML=kpi("o1",s.sefer,"kamyon seferi")+kpi("o2",s.saat,"makine saati",1)+kpi("o3",s.litre,"litre yakıt")+kpi("o6",s.satis,"bugün satış",0," ₺")+kpi("o4",c.calisiyor,"araç çalışıyor",0,"/"+FLEET.length)+kpi("o5",c.ariza+c.bakim,"arızalı / bakımda");countUp($("kpis"));
- $("board").innerHTML=FLEET.map((a,i)=>{const d=S.durum[a.id]||{};const st=stat(a.id);return `<button class="tag c-${st}" style="--i:${i}" data-arac="${a.id}">${svgOf(a.ic)}<b>${esc(a.ad)}</b><i>${esc(a.tip)}</i><span class="st">${DURUM[st]}${d.santiye?" · "+esc(siteName(d.santiye)):""}</span></button>`}).join("");
+ $("board").innerHTML=FLEET.map((a,i)=>{const d=S.durum[a.id]||{};const st=stat(a.id);return `<button class="tag c-${st}" style="--i:${i}" data-arac="${a.id}">${svgOf(a.ic)}<b>${esc(a.ad)}</b><i>${esc(a.tip)}</i><span class="st">${DURUM[st]}${d.santiye?" · "+esc(siteName(d.santiye)):""}</span>${a.u==="saat"?`<span class="bug">${(h=>h?`Bugün ${fmt(h,1)} saat`:"Bugün saat girilmedi")(machHours(a.id,t))}</span>`:""}</button>`}).join("");
  const son=S.kayit.slice(0,6);$("son").innerHTML=son.length?son.map((k,i)=>rowHTML(k,false,i)).join(""):`<div class="empty">${S.loaded?"Henüz giriş yok. Alttaki sarı + ile ilk kaydı girin.":"Kayıtlar yükleniyor…"}</div>`}
 
 function siteOpts(all){const act=S.santiye.filter(s=>s.durum!=="tamam"),rest=S.santiye.filter(s=>s.durum==="tamam");
  return (all?`<option value="">Tümü</option>`:`<option value="">— Şantiye seçin —</option>`)+act.map(s=>`<option value="${esc(s.id)}">${esc(s.ad)}</option>`).join("")+(all&&rest.length?`<optgroup label="Biten">${rest.map(s=>`<option value="${esc(s.id)}">${esc(s.ad)}</option>`).join("")}</optgroup>`:"")}
 function aracOpts(all){return (all?`<option value="">Tümü</option>`:`<option value="">— Araç seçin —</option>`)+`<optgroup label="İş makineleri">${FLEET.filter(a=>a.u==="saat").map(a=>`<option value="${a.id}">${esc(a.ad)} – ${esc(a.tip)}</option>`).join("")}</optgroup><optgroup label="Kamyon ve araçlar">${FLEET.filter(a=>a.u==="km").map(a=>`<option value="${a.id}">${esc(a.ad)} – ${esc(a.tip)}</option>`).join("")}</optgroup>`}
 function fillSelects(){for(const[id,all]of[["fSantiye",0],["kSan",1]]){const el=$(id),v=el.value;el.innerHTML=siteOpts(all);el.value=v}
- for(const[id,all]of[["fArac",0],["kArac",1]]){const el=$(id);if(!el.options.length)el.innerHTML=aracOpts(all)}}
+ for(const[id,all]of[["fArac",0],["kArac",1]]){const el=$(id);if(!el.options.length)el.innerHTML=aracOpts(all)}
+ {const el=$("gSanAll"),v=el.value;el.innerHTML=siteOpts(0).replace("— Şantiye seçin —","— Seçin —");el.value=v}
+ MACH.forEach(m=>{const el=$("gs-"+m.id);if(!el)return;const v=el.value;el.innerHTML=siteOpts(0);el.value=v})}
 
 function renderAraclar(){const d=new Date();const m=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;$("ayT").textContent=`${d.toLocaleDateString("tr-TR",{month:"long",year:"numeric"})} toplamları. Satıra dokunun: durum değiştir, geçmişi gör.`;
  $("aracTb").innerHTML=FLEET.map(a=>{const s=sums(S.kayit.filter(k=>k.arac===a.id&&String(k.tarih).startsWith(m)));const st=stat(a.id);return `<tr data-arac="${a.id}" style="cursor:pointer"><td><b>${esc(a.ad)}</b><br><span class="hint">${esc(a.tip)}</span></td><td><span class="c-${st}" style="color:var(--c);font-weight:600">${DURUM[st]}</span></td><td class="n">${a.u==="km"?fmt(s.km)+" km":fmt(s.saat,1)+" sa"}</td><td class="n">${s.sefer?fmt(s.sefer):"–"}</td><td class="n">${s.litre?fmt(s.litre):"–"}</td></tr>`}).join("")}
@@ -393,12 +425,12 @@ function renderKayit(){const l=filtered();const s=sums(l);
  $("kSum").innerHTML=kpi("k1",l.length,"kayıt")+kpi("k2",s.sefer,"sefer")+kpi("k3",s.saat,"makine saati",1)+kpi("k4",s.km,"km")+kpi("k5",s.litre,"litre")+kpi("k6",s.tutar,"yakıt tutarı",0," ₺")+kpi("k7",s.giden,"giden malzeme")+kpi("k8",s.gelen,"gelen malzeme")+kpi("k9",s.satis,"satış tutarı",0," ₺")+kpi("k10",s.gelenTL,"alınan malzeme",0," ₺");countUp($("kSum"));
  $("kList").innerHTML=l.length?l.slice(0,200).map((k,i)=>rowHTML(k,true,Math.min(i,12))).join("")+(l.length>200?`<p class="hint">İlk 200 kayıt gösteriliyor; tarih aralığını daraltın.</p>`:""):`<div class="empty">Bu filtreye uyan kayıt yok.</div>`}
 
-function renderAll(){fillSelects();renderOzet();renderAraclar();renderSantiye();renderKayit();loadNames()}
+function renderAll(){fillSelects();gunWas();renderOzet();renderAraclar();renderSantiye();renderKayit();loadNames()}
 
 async function loadNames(){if(!S.user)return;const ids=[...new Set(S.kayit.map(k=>k.by).filter(Boolean))].filter(i=>!(i in S.names));if(!ids.length)return;try{const ps=await S.user.profiles(ids);let ch=false;for(const i of ids){S.names[i]=(ps[i]&&ps[i].name)||"";if(S.names[i])ch=true}if(ch){renderOzet();renderKayit()}}catch(e){}}
 
 /* ---------- entry form ---------- */
-function setTur(t){S.tur=t;document.querySelectorAll("#turSeg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===t));document.querySelectorAll("#f [data-for]").forEach(l=>l.hidden=!l.dataset.for.split(" ").includes(t));
+function setTur(t){S.tur=t;document.querySelectorAll("#turSeg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===t));$("gun").hidden=t!=="gunluk";$("f").hidden=t==="gunluk";if(t==="gunluk"){gunWas();return}document.querySelectorAll("#f [data-for]").forEach(l=>l.hidden=!l.dataset.for.split(" ").includes(t));
  $("lAcik").textContent={calisma:"Yapılan iş",yakit:"Not (istasyon vb.)",ariza:"Arıza / bakım açıklaması",malzeme:"Açıklama",not:"Günlük not (iş durumu, eksikler, olaylar)"}[t];
  $("h3c").textContent={calisma:"Çalışma bilgileri",yakit:"Yakıt bilgileri",ariza:"Arıza bilgileri",malzeme:"Malzeme bilgileri",not:"Günlük not"}[t];$("aracReq").hidden=t==="malzeme";
  const o=$("fArac").options[0];if(o)o.textContent=t==="malzeme"?"— Bizim araç değil / yok —":"— Araç seçin —";unitLabels()}
@@ -408,28 +440,34 @@ $("fYon").addEventListener("change",()=>{if($("fYon").value==="giden")$("fOdeme"
 $("fSaat").addEventListener("input",()=>$("fSaat").dataset.edited="1");
 setInterval(()=>{if(!$("fSaat").dataset.edited)$("fSaat").value=nowHM()},30000);
 function unitLabels(){const a=BY[$("fArac").value];const km=a&&a.u==="km";$("lBas").textContent=S.tur==="yakit"?(km?"Kilometre":"Makine saati (sayaç)"):(km?"Başlangıç km":"Başlangıç saati (sayaç)");$("lBit").textContent=km?"Bitiş km":"Bitiş saati (sayaç)";
+ const mach=!!a&&a.u==="saat",sOnly=S.tur==="calisma"&&mach&&S.mod==="saat";$("modBox").hidden=!(S.tur==="calisma"&&mach);$("lbSure").hidden=!sOnly;
+ $("lbBas").hidden=sOnly||!["calisma","yakit"].includes(S.tur);$("lbBit").hidden=sOnly||S.tur!=="calisma";$("calc").hidden=sOnly||S.tur!=="calisma";
+ document.querySelectorAll("#modSeg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mod===S.mod));
  const isTruck=!a||["truck","bocek"].includes(a.ic);document.querySelectorAll("#f .trk").forEach(el=>el.style.opacity=isTruck?1:.55);calc()}
 function calc(){const b=parseFloat($("fBas").value),e=parseFloat($("fBit").value);const a=BY[$("fArac").value];$("calc").textContent=isFinite(b)&&isFinite(e)?(e<b?"Bitiş değeri başlangıçtan küçük olamaz.":`Toplam: ${fmt(e-b,1)} ${a&&a.u==="km"?"km":"saat"}`):""}
+$("modSeg").addEventListener("click",e=>{const b=e.target.closest("button[data-mod]");if(b){S.mod=b.dataset.mod;unitLabels()}});
 $("turSeg").addEventListener("click",e=>{const b=e.target.closest("button[data-t]");if(b)setTur(b.dataset.t)});
 $("fArac").addEventListener("change",()=>{unitLabels();const a=$("fArac").value;const last=S.kayit.find(k=>k.arac===a&&k.bit!=null&&k.bit!=="");if(last&&!$("fBas").value)$("fBas").value=last.bit;const d=S.durum[a];if(d&&d.santiye&&!$("fSantiye").value){$("fSantiye").value=d.santiye;$("fSantiye").dispatchEvent(new Event("change"))}});
 $("fSantiye").addEventListener("change",()=>{const s=site($("fSantiye").value);if(s&&s.adres&&!$("fAdres").value)$("fAdres").placeholder=s.adres});
 ["fBas","fBit"].forEach(i=>$(i).addEventListener("input",calc));
 
 $("f").addEventListener("submit",async e=>{e.preventDefault();const msg=$("fMsg");msg.innerHTML="";if(!S.db){msg.innerHTML=`<div class="msg err">Veritabanına bağlanılamadı; kayıt yapılamıyor.</div>`;return}
- const t=S.tur,b=parseFloat($("fBas").value),en=parseFloat($("fBit").value);if(t==="calisma"&&isFinite(b)&&isFinite(en)&&en<b){msg.innerHTML=`<div class="msg err">Bitiş değeri başlangıçtan küçük.</div>`;return}
+ const t=S.tur,b=parseFloat($("fBas").value),en=parseFloat($("fBit").value);const am=BY[$("fArac").value],sOnly=t==="calisma"&&am&&am.u==="saat"&&S.mod==="saat",su=num($("fSure").value);
+ if(sOnly&&!(su>0&&su<=24)){msg.innerHTML=`<div class="msg err">Çalışılan saati girin (0 ile 24 arası).</div>`;$("fSure").focus();return}
+ if(!sOnly&&t==="calisma"&&isFinite(b)&&isFinite(en)&&en<b){msg.innerHTML=`<div class="msg err">Bitiş değeri başlangıçtan küçük.</div>`;return}
  if(t==="malzeme"&&!(parseFloat($("fMiktar").value)>0)){msg.innerHTML=`<div class="msg err">Miktarı girin.</div>`;$("fMiktar").focus();return}
  if(t!=="not"&&t!=="malzeme"&&!$("fArac").value){msg.innerHTML=`<div class="msg err">Araç seçin.</div>`;$("fArac").focus();return}
  const sId=$("fSantiye").value;const k={tur:t,tarih:$("fTarih").value||today(),saat:$("fSaat").dataset.edited?$("fSaat").value:nowHM(),santiye:sId,arac:t==="not"?"":$("fArac").value,kisi:(t==="not"?$("fKisiN").value:$("fKisi").value).trim(),acik:$("fAcik").value.trim(),ts:Date.now(),by:S.me||""};
  if(t!=="yakit")k.adres=$("fAdres").value.trim()||(site(sId)||{}).adres||"";
  if(t==="calisma"||t==="not")Object.assign(k,{saatBas:$("fSaatBas").value,saatBit:$("fSaatBit").value});
- if(t==="calisma")Object.assign(k,{bas:$("fBas").value,bit:$("fBit").value,sefer:+$("fSefer").value||0,malz:$("fMalz").value,m3:+$("fM3").value||0,dokum:$("fDokum").value.trim()});
+ if(t==="calisma")Object.assign(k,sOnly?{mod:"saat",sure:su}:{bas:$("fBas").value,bit:$("fBit").value},{sefer:+$("fSefer").value||0,malz:$("fMalz").value,m3:+$("fM3").value||0,dokum:$("fDokum").value.trim()});
  if(t==="yakit")Object.assign(k,{bas:$("fBas").value,litre:+$("fLitre").value||0,tutar:+$("fTutar").value||0});
  if(t==="malzeme")Object.assign(k,{yon:$("fYon").value,mmalz:$("fMMalz").value,firma:$("fFirma").value.trim(),miktar:+$("fMiktar").value||0,birim:$("fBirim").value,bfiyat:+$("fBFiyat").value||0,tutar:+$("fMTutar").value||0,irsaliye:$("fIrs").value.trim(),odeme:$("fOdeme").value,plaka:$("fPlaka").value.trim()});
  if(t==="ariza")k.durum=$("fDurum").value;if(t==="not")Object.assign(k,{pers:$("fPers").value,hava:$("fHava").value});
  const btn=$("kaydet");btn.disabled=true;btn.textContent="Kaydediliyor…";
  try{await S.db.collection("kayitlar").add(k);
   if(k.arac&&(t==="calisma"||t==="ariza")&&k.tarih===today())await S.db.collection("durum").doc(k.arac).set({durum:t==="ariza"?k.durum:"calisiyor",santiye:k.santiye||"",ts:Date.now(),by:S.me||""});
-  btn.classList.add("done");btn.textContent="✓ Kaydedildi";toast(`${TUR[t]} kaydı eklendi`);["fBas","fBit","fSefer","fM3","fLitre","fTutar","fAcik","fPers","fMiktar","fMTutar","fIrs","fPlaka"].forEach(i=>$(i).value="");delete $("fSaat").dataset.edited;$("fSaat").value=nowHM();calc();
+  btn.classList.add("done");btn.textContent="✓ Kaydedildi";toast(`${TUR[t]} kaydı eklendi`);["fBas","fBit","fSefer","fM3","fLitre","fTutar","fAcik","fPers","fMiktar","fMTutar","fIrs","fPlaka","fSure"].forEach(i=>$(i).value="");delete $("fSaat").dataset.edited;$("fSaat").value=nowHM();calc();
   setTimeout(()=>{btn.classList.remove("done");btn.textContent="Kaydet"},1600)}
  catch(err){btn.textContent="Kaydet";msg.innerHTML=`<div class="msg err">${err&&(err.code==="permission-denied"||err.code==="invalid_argument")?"Kayıt yetkiniz yok. Yöneticiden “Katkıda bulunan” erişimi isteyin.":"Kaydedilemedi, tekrar deneyin."}</div>`;if(err&&(err.code==="permission-denied"||err.code==="invalid_argument"))setRO()}
  finally{btn.disabled=!S.canWrite}});
@@ -464,7 +502,7 @@ document.addEventListener("click",async e=>{
  const s=e.target.closest("[data-site]");if(s&&S.db){const x=site(s.dataset.site);if(x)try{await S.db.collection("santiyeler").doc(x.id).update({durum:x.durum==="tamam"?"aktif":"tamam"});toast(x.durum==="tamam"?"Şantiye tekrar aktif":"Şantiye bitti olarak işaretlendi")}catch(err){show("Güncellenemedi.","err")}return}
  const d=e.target.closest("[data-del]");if(d&&S.db){if(d.dataset.sure!=="1"){d.dataset.sure="1";d.textContent="Emin misiniz? Tekrar dokunun";setTimeout(()=>{d.dataset.sure="";d.textContent="Sil"},4000);return}try{await S.db.collection("kayitlar").doc(d.dataset.del).delete();toast("Kayıt silindi")}catch(err){show("Silinemedi.","err")}return}
  const st=e.target.closest("[data-st]");if(st&&S.db){try{await S.db.collection("durum").doc(st.dataset.id).set({durum:st.dataset.st,santiye:$("dSan").value,ts:Date.now(),by:S.me||""});$("dlg").close();toast("Araç durumu: "+DURUM[st.dataset.st])}catch(err){show("Durum değiştirilemedi.","err")}return}
- if(e.target.id==="dGiris"){const id=e.target.dataset.id;$("dlg").close();go("giris");setTur("calisma");$("fArac").value=id;$("fArac").dispatchEvent(new Event("change"))}});
+ if(e.target.id==="dGiris"){const id=e.target.dataset.id;$("dlg").close();go("giris");if(BY[id]&&BY[id].u==="saat"){setTur("gunluk");$("gTarih").value=today();gunWas();setTimeout(()=>$("gh-"+id).focus(),350);return}setTur("calisma");$("fArac").value=id;$("fArac").dispatchEvent(new Event("change"))}});
 $("dlg").addEventListener("click",e=>{if(e.target===$("dlg"))$("dlg").close()});
 
 function openArac(id){const a=BY[id];if(!a)return;const st=stat(id),d=S.durum[id]||{};const l=S.kayit.filter(k=>k.arac===id);
@@ -473,8 +511,39 @@ function openArac(id){const a=BY[id];if(!a)return;const st=stat(id),d=S.durum[id
  <h3>Son kayıtlar</h3><div class="list">${l.length?l.slice(0,8).map((k,i)=>rowHTML(k,false,i)).join(""):`<div class="empty">Kayıt yok.</div>`}</div>`;
  if($("dSan"))$("dSan").value=d.santiye||"";$("dlg").showModal()}
 
+/* ---------- günlük makine saati ---------- */
+const CHIPS=[4,8,9,10];
+$("gList").innerHTML=MACH.map(m=>`<div class="gr" id="gr-${m.id}">${svgOf(m.ic)}<div><b>${esc(m.ad)}</b> <span class="hint">${esc(m.tip)}</span><div class="was" id="gw-${m.id}"></div></div>
+ <div class="hrs"><input id="gh-${m.id}" inputmode="decimal" placeholder="0" aria-label="${esc(m.ad)} çalışma saati"><span class="u">saat</span>${CHIPS.map(c=>`<button type="button" class="chip" data-gh="${m.id}" data-v="${c}" aria-pressed="false">${c}</button>`).join("")}<button type="button" class="chip" data-gh="${m.id}" data-v="+0.5">+½</button></div>
+ <div class="meta"><select id="gs-${m.id}" aria-label="${esc(m.ad)} şantiye"></select><input id="go-${m.id}" placeholder="Operatör" aria-label="${esc(m.ad)} operatör"><input id="gn-${m.id}" style="grid-column:1/-1" placeholder="Yapılan iş (isteğe bağlı)" aria-label="${esc(m.ad)} yapılan iş"></div></div>`).join("");
+$("gTarih").value=today();
+function gunTot(){let t=0,n=0;MACH.forEach(m=>{const h=num($("gh-"+m.id).value);const ok=h>0;$("gr-"+m.id).classList.toggle("filled",ok);if(ok){t+=h;n++}document.querySelectorAll(`[data-gh="${m.id}"]`).forEach(b=>b.setAttribute("aria-pressed",b.dataset.v[0]!=="+"&&+b.dataset.v===h))});
+ $("gTot").textContent=n?`Toplam: ${fmt(t,1)} saat · ${n} makine`:"";$("gKaydet").textContent=n?`Saatleri kaydet (${n} makine)`:"Saatleri kaydet"}
+function gunWas(){const d=$("gTarih").value||today();MACH.forEach(m=>{const h=machHours(m.id,d);const w=$("gw-"+m.id);if(!w)return;w.textContent=h?`Bu tarihte kayıtlı: ${fmt(h,1)} saat`:"Bu tarihte kayıt yok";w.classList.toggle("dup",h>0);
+  const s=$("gs-"+m.id),o=$("go-"+m.id),ds=(S.durum[m.id]||{}).santiye;if(!s.dataset.touched&&ds&&!s.value)s.value=ds;
+  if(!o.dataset.touched&&!o.value){const last=S.kayit.find(k=>k.arac===m.id&&k.kisi);if(last)o.value=last.kisi}});gunTot()}
+$("gList").addEventListener("input",e=>{if(e.target.id.startsWith("gh-"))gunTot();else e.target.dataset.touched="1"});
+$("gList").addEventListener("change",e=>{if(e.target.tagName==="SELECT")e.target.dataset.touched="1"});
+$("gList").addEventListener("click",e=>{const b=e.target.closest("[data-gh]");if(!b)return;const el=$("gh-"+b.dataset.gh);const v=b.dataset.v;
+ if(v[0]==="+")el.value=String(Math.min(24,(num(el.value)||0)+0.5)).replace(".",",");else el.value=+el.value===+v&&b.getAttribute("aria-pressed")==="true"?"":v;gunTot()});
+$("gTarih").addEventListener("change",()=>{$("gKaydet").dataset.sure="";gunWas()});
+$("gSanAll").addEventListener("change",()=>{const v=$("gSanAll").value;if(v)MACH.forEach(m=>{const s=$("gs-"+m.id);s.value=v;s.dataset.touched="1"})});
+$("gKaydet").addEventListener("click",async()=>{const msg=$("gMsg"),btn=$("gKaydet");msg.innerHTML="";if(!S.db){msg.innerHTML=`<div class="msg err">Veritabanına bağlanılamadı; kayıt yapılamıyor.</div>`;return}
+ const d=$("gTarih").value||today();const rows=[];
+ for(const m of MACH){const raw=$("gh-"+m.id).value.trim();if(!raw)continue;const h=num(raw);if(!(h>0&&h<=24)){msg.innerHTML=`<div class="msg err">${esc(m.ad)}: saat 0 ile 24 arasında olmalı.</div>`;$("gh-"+m.id).focus();return}rows.push({m,h})}
+ if(!rows.length){msg.innerHTML=`<div class="msg err">En az bir makine için saat girin.</div>`;return}
+ const dup=rows.filter(r=>machHours(r.m.id,d)>0);
+ if(dup.length&&btn.dataset.sure!=="1"){btn.dataset.sure="1";msg.innerHTML=`<div class="msg err">${esc(dup.map(r=>r.m.ad).join(", "))} için bu tarihte zaten saat girilmiş. Üstüne eklemek için “Kaydet”e tekrar dokunun.</div>`;return}
+ btn.dataset.sure="";btn.disabled=true;btn.textContent="Kaydediliyor…";const now=Date.now(),hm=nowHM();
+ try{await Promise.all(rows.map(({m,h},i)=>{const sId=$("gs-"+m.id).value;return S.db.collection("kayitlar").add({tur:"calisma",mod:"saat",sure:h,tarih:d,saat:hm,santiye:sId,arac:m.id,kisi:$("go-"+m.id).value.trim(),acik:$("gn-"+m.id).value.trim(),adres:(site(sId)||{}).adres||"",ts:now+i,by:S.me||""})}));
+  if(d===today())await Promise.all(rows.map(({m})=>S.db.collection("durum").doc(m.id).set({durum:"calisiyor",santiye:$("gs-"+m.id).value||"",ts:Date.now(),by:S.me||""})));
+  const tot=rows.reduce((t,r)=>t+r.h,0);rows.forEach(({m})=>{$("gh-"+m.id).value="";$("gn-"+m.id).value=""});
+  btn.classList.add("done");btn.textContent="✓ Kaydedildi";toast(`${rows.length} makine · ${fmt(tot,1)} saat kaydedildi`);setTimeout(()=>{btn.classList.remove("done");gunTot()},1600)}
+ catch(err){const den=err&&(err.code==="permission-denied"||err.code==="invalid_argument");msg.innerHTML=`<div class="msg err">${den?"Kayıt yetkiniz yok.":"Kaydedilemedi, tekrar deneyin."}</div>`;gunTot();if(den)setRO()}
+ finally{btn.disabled=!S.canWrite}});
+
 /* ---------- csv ---------- */
-$("csv").addEventListener("click",async()=>{const l=filtered();const h=["Tarih","Saat","Mesai","Tür","Şantiye","Çalışma adresi","Araç","Kişi","Başlangıç","Bitiş","Fark","Sefer","Malzeme","m3","Döküm yeri","Litre","Yakıt TL","Hareket","Malzeme cinsi","Miktar","Birim","Birim fiyat","Malzeme tutarı TL","Firma","İrsaliye","Ödeme","Dış plaka","Durum","Personel","Hava","Açıklama"];
+$("csv").addEventListener("click",async()=>{const l=filtered();const h=["Tarih","Saat","Mesai","Tür","Şantiye","Çalışma adresi","Araç","Kişi","Başlangıç","Bitiş","Süre / fark","Sefer","Malzeme","m3","Döküm yeri","Litre","Yakıt TL","Hareket","Malzeme cinsi","Miktar","Birim","Birim fiyat","Malzeme tutarı TL","Firma","İrsaliye","Ödeme","Dış plaka","Durum","Personel","Hava","Açıklama"];
  const q=v=>{v=String(v??"");return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};const c=v=>String(v??"").replace(".",",");
  const mz=k=>k.tur==="malzeme";
  const rows=l.map(k=>[trDate(k.tarih),k.saat,k.saatBas?`${k.saatBas}-${k.saatBit||""}`:"",TUR[k.tur],siteName(k.santiye),k.adres,BY[k.arac]?BY[k.arac].ad:"",person(k),k.bas,k.bit,k.tur==="calisma"?c(diff(k)):"",k.sefer,k.malz,k.m3,k.dokum,c(k.litre),k.tur==="yakit"?c(k.tutar):"",mz(k)?YON[k.yon]:"",k.mmalz,c(k.miktar),k.birim,c(k.bfiyat),mz(k)?c(k.tutar):"",k.firma,k.irsaliye,k.odeme,k.plaka,DURUM[k.durum]||"",k.pers,k.hava,k.acik]);
@@ -482,14 +551,14 @@ $("csv").addEventListener("click",async()=>{const l=filtered();const h=["Tarih",
  const url=URL.createObjectURL(new Blob([data],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=`yalcintas-kayitlar-${today()}.csv`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000)});
 ["kBas","kBit","kSan","kArac","kTur"].forEach(i=>$(i).addEventListener("change",renderKayit));
 
-function setRO(){S.canWrite=false;$("kaydet").disabled=true;$("santiyeEkle").disabled=true;$("yeniSantiye").disabled=true;$("fMsg").innerHTML=`<div class="msg">Sadece görüntüleme yetkiniz var. Giriş yapmak için yöneticiden “Katkıda bulunan” erişimi isteyin.</div>`;renderAll()}
+function setRO(){S.canWrite=false;$("kaydet").disabled=true;$("gKaydet").disabled=true;$("santiyeEkle").disabled=true;$("yeniSantiye").disabled=true;$("fMsg").innerHTML=`<div class="msg">Sadece görüntüleme yetkiniz var. Giriş yapmak için yöneticiden “Katkıda bulunan” erişimi isteyin.</div>`;renderAll()}
 
 /* ---------- boot ---------- */
 $("fTarih").value=today();$("fSaat").value=nowHM();const d0=new Date();$("kBas").value=ymd(new Date(d0.getFullYear(),d0.getMonth(),1));$("kBit").value=today();
 fillSelects();setTur("calisma");renderAll();
 (async()=>{
  const C=window.FIREBASE_CONFIG||{};
- if(!C.apiKey||String(C.apiKey).startsWith("BURAYA")){$("who").textContent="Kurulum gerekli";show("Kurulum tamamlanmadı: config.js dosyasına Firebase bilgilerini girin (README.md).","err");$("kaydet").disabled=true;$("santiyeEkle").disabled=true;return}
+ if(!C.apiKey||String(C.apiKey).startsWith("BURAYA")){$("who").textContent="Kurulum gerekli";show("Kurulum tamamlanmadı: config.js dosyasına Firebase bilgilerini girin (README.md).","err");$("kaydet").disabled=true;$("gKaydet").disabled=true;$("santiyeEkle").disabled=true;return}
  let me=null;try{me=JSON.parse(localStorage.getItem("ylc_kullanici")||"null")}catch(e){}
  if(!me){me=await new Promise(res=>{$("giris-ekrani").hidden=false;$("loginF").addEventListener("submit",e=>{e.preventDefault();if($("lSifre").value!==String(window.SIRKET_SIFRE||"")){$("lMsg").innerHTML='<div class="msg err">Şifre yanlış.</div>';return}const u={ad:$("lAd").value.trim()};try{localStorage.setItem("ylc_kullanici",JSON.stringify(u))}catch(x){}$("giris-ekrani").hidden=true;res(u)})})}
  S.me=me.ad;$("who").textContent=me.ad+" · Bağlanıyor";$("fKisi").value=me.ad;$("fKisiN").value=me.ad;
