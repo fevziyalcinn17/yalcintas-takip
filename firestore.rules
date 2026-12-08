@@ -1,9 +1,37 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Sadece uygulamadan giriş yapmış cihazlar okuyup yazabilir
-    match /kayitlar/{id}   { allow read, write: if request.auth != null; }
-    match /santiyeler/{id} { allow read, write: if request.auth != null; }
-    match /durum/{id}      { allow read, write: if request.auth != null; }
+
+    // Kurucu yönetici: Firebase konsolunda açılan ilk hesap (config.js ile aynı olmalı)
+    function kurucu() {
+      return request.auth != null && request.auth.token.email == 'yonetici@yalcintas.app';
+    }
+    function profilVar() {
+      return request.auth != null && exists(/databases/$(database)/documents/kullanicilar/$(request.auth.uid));
+    }
+    function profil() {
+      return get(/databases/$(database)/documents/kullanicilar/$(request.auth.uid)).data;
+    }
+    // Sadece yöneticinin eklediği ve girişi açık olan kullanıcılar
+    function aktif() {
+      return kurucu() || (profilVar() && profil().aktif == true);
+    }
+    function yonetici() {
+      return kurucu() || (profilVar() && profil().aktif == true && profil().rol == 'yonetici');
+    }
+
+    match /kayitlar/{id} {
+      allow read: if aktif();
+      allow create: if aktif() && request.resource.data.uid == request.auth.uid;
+      // Personel sadece kendi girdiği kaydı değiştirir/siler; yönetici hepsini
+      allow update, delete: if yonetici() || (aktif() && resource.data.uid == request.auth.uid);
+    }
+    match /santiyeler/{id} { allow read, write: if aktif(); }
+    match /durum/{id}      { allow read, write: if aktif(); }
+
+    match /kullanicilar/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || yonetici());
+      allow write: if yonetici();
+    }
   }
 }

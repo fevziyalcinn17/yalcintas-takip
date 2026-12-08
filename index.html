@@ -315,10 +315,10 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 <div id="giris-ekrani" hidden><form id="loginF" autocomplete="on">
   <img src="icon-192.png" alt="">
   <h2 style="margin:0">Yalçıntaş Hafriyat</h2>
-  <p class="hint">Kayıtlarda adınız görünecek.</p>
-  <label>Adınız soyadınız<input id="lAd" required autocomplete="name"></label>
-  <label>Şirket şifresi<input id="lSifre" type="password" required inputmode="numeric"></label>
-  <button class="pri">Giriş</button><div id="lMsg"></div>
+  <p class="hint">Kullanıcı adınızı ve şifrenizi yöneticiden alın.</p>
+  <label>Kullanıcı adı<input id="lKul" required autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+  <label>Şifre<input id="lSifre" type="password" required autocomplete="current-password"></label>
+  <button class="pri" id="lBtn">Giriş</button><div id="lMsg"></div>
 </form></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -395,7 +395,7 @@ function rowHTML(k,del,i=0){const a=BY[k.arac];const mz=k.tur==="malzeme";
  const sub=[zaman,yer(k),person(k)].filter(Boolean).map(esc).join(" · ");
  const title=mz?`${YON[k.yon]||"Malzeme"}: ${k.mmalz||""}`:(a?a.ad:"Şantiye notu")+(k.tur==="ariza"?" – "+(DURUM[k.durum]||""):"");
  const body=k.tur==="not"?`Personel ${esc(k.pers||"-")}, ${esc(k.hava||"")}${k.acik?" – "+esc(k.acik):""}`:mz?esc([k.firma,a?a.ad:k.plaka,k.irsaliye?"İrs. "+k.irsaliye:"",k.odeme,k.acik].filter(Boolean).join(" · ")):esc(k.acik||(k.tur==="calisma"?k.malz:""));
- return `<div class="row t-${esc(k.tur)}" style="--i:${i}"><div class="ic">${mz?(k.yon==="gelen"?"GEL":"GİD"):esc(TUR[k.tur]||"").slice(0,3).toUpperCase()}</div><div><div class="t">${esc(title)}</div><div class="s">${sub}</div>${k.adres?`<div class="s">📍 ${esc(k.adres)}</div>`:""}${body?`<div class="s">${body}</div>`:""}${del&&S.canWrite?`<button class="danger ghost" style="margin-top:6px" data-del="${esc(k.id)}">Sil</button>`:""}</div><div class="r">${esc(r)}${rs}</div></div>`}
+ return `<div class="row t-${esc(k.tur)}" style="--i:${i}"><div class="ic">${mz?(k.yon==="gelen"?"GEL":"GİD"):esc(TUR[k.tur]||"").slice(0,3).toUpperCase()}</div><div><div class="t">${esc(title)}</div><div class="s">${sub}</div>${k.adres?`<div class="s">📍 ${esc(k.adres)}</div>`:""}${body?`<div class="s">${body}</div>`:""}${del&&S.canWrite&&(S.rol==="yonetici"||!S.uid||k.uid===S.uid)?`<button class="danger ghost" style="margin-top:6px" data-del="${esc(k.id)}">Sil</button>`:""}</div><div class="r">${esc(r)}${rs}</div></div>`}
 
 function renderOzet(){const t=today();const s=sums(S.kayit.filter(k=>k.tarih===t));
  const c={calisiyor:0,ariza:0,bakim:0};FLEET.forEach(a=>{const x=stat(a.id);if(x in c)c[x]++});
@@ -562,25 +562,71 @@ $("csv").addEventListener("click",async()=>{const l=filtered();const h=["Tarih",
 
 function setRO(){S.canWrite=false;$("kaydet").disabled=true;$("gKaydet").disabled=true;$("santiyeEkle").disabled=true;$("yeniSantiye").disabled=true;$("fMsg").innerHTML=`<div class="msg">Sadece görüntüleme yetkiniz var. Giriş yapmak için yöneticiden “Katkıda bulunan” erişimi isteyin.</div>`;renderAll()}
 
+/* ---------- kullanıcı girişi (Firebase e-posta/şifre) ---------- */
+const TRA={"ç":"c","ğ":"g","ı":"i","ö":"o","ş":"s","ü":"u","Ç":"c","Ğ":"g","İ":"i","I":"i","Ö":"o","Ş":"s","Ü":"u"};
+const kulNorm=k=>String(k||"").trim().replace(/[çğıöşüÇĞİIÖŞÜ]/g,c=>TRA[c]).toLowerCase().replace(/\s+/g,".").replace(/[^a-z0-9._-]/g,"");
+const MAILDOM="@yalcintas.app";
+const mailOf=k=>kulNorm(k)+MAILDOM;
+const kurucuMu=u=>u&&u.email===mailOf(window.YONETICI_KULLANICI||"yonetici");
+function loginScreen(auth){return new Promise(res=>{$("giris-ekrani").hidden=false;const f=$("loginF");f.onsubmit=async e=>{e.preventDefault();const k=kulNorm($("lKul").value);if(!k)return;$("lBtn").disabled=true;$("lMsg").innerHTML="";
+ try{const c=await auth.signInWithEmailAndPassword(k+MAILDOM,$("lSifre").value);$("lSifre").value="";res(c.user)}
+ catch(err){const c=err&&err.code||"";$("lMsg").innerHTML=`<div class="msg err">${/invalid-credential|wrong-password|user-not-found|invalid-email/.test(c)?"Kullanıcı adı ya da şifre yanlış.":c==="auth/too-many-requests"?"Çok fazla deneme yapıldı. Biraz bekleyip tekrar deneyin.":c==="auth/network-request-failed"?"İnternet bağlantısı yok.":c==="auth/user-disabled"?"Bu hesap kapatılmış.":"Giriş yapılamadı: "+esc(c)}</div>`}
+ finally{$("lBtn").disabled=false}}})}
+async function profil(fs,u){const ref=fs.collection("kullanicilar").doc(u.uid);let d=null;
+ try{const x=await ref.get();d=x.exists?x.data():null}catch(e){try{const c=JSON.parse(localStorage.getItem("ylc_profil")||"null");if(c&&c.uid===u.uid)return c}catch(x){}return null}
+ if(!d&&kurucuMu(u)){d={ad:"Yönetici",kullanici:kulNorm(window.YONETICI_KULLANICI||"yonetici"),rol:"yonetici",aktif:true,ts:Date.now()};try{await ref.set(d)}catch(e){}}
+ if(d)try{localStorage.setItem("ylc_profil",JSON.stringify({...d,uid:u.uid}))}catch(e){}return d}
+function hesapMenu(){$("dlgIn").innerHTML=`<div class="top"><div><h2 style="margin:0">${esc(S.me)}</h2><span class="hint">${S.rol==="yonetici"?"Yönetici":"Personel"}</span></div><button id="dClose">Kapat</button></div>
+ ${S.rol==="yonetici"?`<button class="pri" id="hKul">Kullanıcıları yönet</button>`:""}
+ <form id="pwF" class="card" style="margin:0;display:grid;gap:10px"><b>Şifremi değiştir</b><label>Yeni şifre (en az 6 karakter)<input id="pwY" type="password" minlength="6" required autocomplete="new-password"></label><button>Şifreyi değiştir</button><div id="pwM"></div></form>
+ <button class="danger" id="hCik">Çıkış yap</button>`;$("dlg").showModal();
+ $("hCik").onclick=async()=>{try{localStorage.removeItem("ylc_profil")}catch(e){}await S.auth.signOut();location.reload()};
+ if($("hKul"))$("hKul").onclick=kullanicilar;
+ $("pwF").onsubmit=async e=>{e.preventDefault();try{await S.auth.currentUser.updatePassword($("pwY").value);$("pwM").innerHTML='<div class="msg">Şifre değiştirildi.</div>';$("pwY").value=""}catch(err){$("pwM").innerHTML=`<div class="msg err">${err&&err.code==="auth/requires-recent-login"?"Güvenlik için önce çıkış yapıp tekrar girin, sonra deneyin.":err&&err.code==="auth/weak-password"?"Şifre en az 6 karakter olmalı.":"Değiştirilemedi."}</div>`}}}
+async function kullanicilar(){$("dlgIn").innerHTML=`<div class="top"><h2 style="margin:0">Kullanıcılar</h2><button id="dClose">Kapat</button></div>
+ <form id="kuF" class="card grid" style="margin:0" autocomplete="off"><b class="full">Yeni kullanıcı</b>
+  <label class="full">Ad soyad<input id="kuAd" required></label>
+  <label>Kullanıcı adı<input id="kuKul" required autocapitalize="none" spellcheck="false" placeholder="örn. ahmet"></label>
+  <label>Şifre<input id="kuSif" required minlength="6" placeholder="en az 6 karakter"></label>
+  <label class="full">Yetki<select id="kuRol"><option value="personel">Personel – giriş yapar, kendi kaydını siler</option><option value="yonetici">Yönetici – her şeyi yapar, kullanıcı ekler</option></select></label>
+  <button class="pri full" id="kuBtn">Kullanıcıyı ekle</button><div class="full" id="kuM"></div></form>
+ <div class="list" id="kuL"><div class="empty">Yükleniyor…</div></div>`;if(!$("dlg").open)$("dlg").showModal();
+ $("kuKul").addEventListener("input",()=>{$("kuM").innerHTML=$("kuKul").value&&kulNorm($("kuKul").value)!==$("kuKul").value.trim()?`<p class="hint">Giriş adı: <b>${esc(kulNorm($("kuKul").value))}</b></p>`:""});
+ $("kuF").onsubmit=async e=>{e.preventDefault();const ad=$("kuAd").value.trim(),k=kulNorm($("kuKul").value),pw=$("kuSif").value,rol=$("kuRol").value;if(!k){$("kuM").innerHTML='<div class="msg err">Kullanıcı adı geçersiz.</div>';return}
+  $("kuBtn").disabled=true;let sec;try{sec=firebase.apps.find(a=>a.name==="ekle")||firebase.initializeApp(S.C,"ekle");await sec.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);
+   const c=await sec.auth().createUserWithEmailAndPassword(k+MAILDOM,pw);await S.fs.collection("kullanicilar").doc(c.user.uid).set({ad,kullanici:k,rol,aktif:true,ts:Date.now(),by:S.me});await sec.auth().signOut();
+   toast(`${ad} eklendi · kullanıcı adı: ${k}`);kullanicilar()}
+  catch(err){const c=err&&err.code||"";$("kuM").innerHTML=`<div class="msg err">${c==="auth/email-already-in-use"?"Bu kullanıcı adı zaten var. Kapalıysa aşağıdan tekrar açabilirsiniz.":c==="auth/weak-password"?"Şifre en az 6 karakter olmalı.":c==="auth/operation-not-allowed"?"Firebase'de E-posta/Şifre girişi açık değil (README).":c==="permission-denied"?"Kullanıcı ekleme yetkiniz yok.":"Eklenemedi: "+esc(c)}</div>`;try{sec&&await sec.auth().signOut()}catch(x){}}
+  finally{$("kuBtn").disabled=false}};
+ try{const q=await S.fs.collection("kullanicilar").get();const l=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.aktif===true)-(a.aktif===true)||String(a.ad).localeCompare(b.ad,"tr"));
+  $("kuL").innerHTML=l.map(x=>`<div class="row" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="t">${esc(x.ad||x.kullanici)}${x.aktif===true?"":' <span class="pill">Kapalı</span>'}</div><div class="s">${esc(x.kullanici)} · ${x.rol==="yonetici"?"Yönetici":"Personel"}</div></div>${x.id===S.uid?'<span class="hint">Siz</span>':`<button class="ghost ${x.aktif===true?"danger":""}" data-ku="${esc(x.id)}" data-ak="${x.aktif===true?"0":"1"}">${x.aktif===true?"Girişi kapat":"Tekrar aç"}</button>`}</div>`).join("")||'<div class="empty">Kullanıcı yok.</div>';
+  $("kuL").onclick=async e=>{const b=e.target.closest("[data-ku]");if(!b)return;try{await S.fs.collection("kullanicilar").doc(b.dataset.ku).update({aktif:b.dataset.ak==="1"});toast(b.dataset.ak==="1"?"Kullanıcı tekrar açıldı":"Kullanıcının girişi kapatıldı");kullanicilar()}catch(err){show("Güncellenemedi.","err")}}}
+ catch(e){$("kuL").innerHTML='<div class="empty">Liste alınamadı.</div>'}}
+
 /* ---------- boot ---------- */
 $("fTarih").value=today();$("fSaat").value=nowHM();const d0=new Date();$("kBas").value=ymd(new Date(d0.getFullYear(),d0.getMonth(),1));$("kBit").value=today();
 fillSelects();setTur("calisma");renderAll();
 (async()=>{
  const C=window.FIREBASE_CONFIG||{};
  if(!C.apiKey||String(C.apiKey).startsWith("BURAYA")){$("who").textContent="Kurulum gerekli";show("Kurulum tamamlanmadı: config.js dosyasına Firebase bilgilerini girin (README.md).","err");$("kaydet").disabled=true;$("gKaydet").disabled=true;$("santiyeEkle").disabled=true;return}
- let me=null;try{me=JSON.parse(localStorage.getItem("ylc_kullanici")||"null")}catch(e){}
- if(!me){me=await new Promise(res=>{$("giris-ekrani").hidden=false;$("loginF").addEventListener("submit",e=>{e.preventDefault();if($("lSifre").value!==String(window.SIRKET_SIFRE||"")){$("lMsg").innerHTML='<div class="msg err">Şifre yanlış.</div>';return}const u={ad:$("lAd").value.trim()};try{localStorage.setItem("ylc_kullanici",JSON.stringify(u))}catch(x){}$("giris-ekrani").hidden=true;res(u)})})}
- S.me=me.ad;$("who").textContent=me.ad+" · Bağlanıyor";$("fKisi").value=me.ad;$("fKisiN").value=me.ad;
- $("who").style.cursor="pointer";$("who").title="Çıkış için dokunun";$("who").addEventListener("click",()=>{if($("who").dataset.c==="1"){try{localStorage.removeItem("ylc_kullanici")}catch(e){}location.reload()}else{$("who").dataset.c="1";$("who").textContent="Çıkış? Tekrar dokunun";setTimeout(()=>{$("who").dataset.c="";$("who").textContent=S.me},3000)}});
  const timer=setTimeout(()=>{if(!S.loaded)show("Bağlantı yavaş; veriler gelince sayfa kendini güncelleyecek.")},10000);
- let fs;try{firebase.initializeApp(C);fs=firebase.firestore();try{await fs.enablePersistence({synchronizeTabs:true})}catch(e){}await firebase.auth().signInAnonymously()}catch(e){clearTimeout(timer);show("Veritabanına bağlanılamadı: "+(e&&e.message||""),"err");return}
+ let fs,auth;try{firebase.initializeApp(C);fs=firebase.firestore();try{await fs.enablePersistence({synchronizeTabs:true})}catch(e){}auth=firebase.auth()}catch(e){clearTimeout(timer);show("Veritabanına bağlanılamadı: "+(e&&e.message||""),"err");return}
+ S.fs=fs;S.auth=auth;S.C=C;
+ let u=await new Promise(r=>{const un=auth.onAuthStateChanged(x=>{un();r(x)})}),prof=null;
+ while(true){if(!u){clearTimeout(timer);u=await loginScreen(auth)}
+  prof=await profil(fs,u);if(prof&&prof.aktif===true)break;
+  await auth.signOut();u=null;$("giris-ekrani").hidden=false;$("lMsg").innerHTML='<div class="msg err">Bu hesap yetkili değil ya da kapatılmış. Yöneticiye başvurun.</div>'}
+ $("giris-ekrani").hidden=true;
+ S.uid=u.uid;S.me=prof.ad||prof.kullanici;S.rol=prof.rol||"personel";$("fKisi").value=S.me;$("fKisiN").value=S.me;
+ fs.collection("kullanicilar").doc(u.uid).onSnapshot(d=>{if(d.exists&&d.data().aktif!==true)auth.signOut().then(()=>location.reload())},()=>{});
+ $("who").style.cursor="pointer";$("who").title="Hesap";$("who").addEventListener("click",hesapMenu);
  const W=p=>Promise.race([p,new Promise(r=>setTimeout(()=>r("bekliyor"),2500))]);
  const col=n=>({orderBy:(...a)=>fs.collection(n).orderBy(...a),onSnapshot:(...a)=>fs.collection(n).onSnapshot(...a),
-  add:d=>{const r=fs.collection(n).doc();return W(r.set(d)).then(()=>r)},
+  add:d=>{const r=fs.collection(n).doc();return W(r.set(n==="kayitlar"?{...d,uid:S.uid}:d)).then(()=>r)},
   doc:id=>{const r=fs.collection(n).doc(id);return{set:d=>W(r.set(d)),update:d=>W(r.update(d)),delete:()=>W(r.delete())}}});
  const db={collection:col};S.db=db;
  const online=()=>{$("who").textContent=S.me+(navigator.onLine?"":" · Çevrimdışı");$("who").style.setProperty("--c",navigator.onLine?"#2b8048":"#c8321b")};online();addEventListener("online",online);addEventListener("offline",online);
- const err=e=>{show(e&&e.code==="permission-denied"?"Veritabanı izni yok: Firestore kurallarını kontrol edin (README.md).":"Bağlantı hatası. Sayfayı yenileyin.","err")};
+ const err=e=>{show(e&&e.code==="permission-denied"?"Veritabanı izni yok. Hesabınız kapatılmış olabilir; yöneticiye başvurun.":"Bağlantı hatası. Sayfayı yenileyin.","err")};
  db.collection("kayitlar").orderBy("ts","desc").limit(1000).onSnapshot(snap=>{S.kayit=snap.docs.map(x=>({id:x.id,...x.data()}));S.loaded=true;clearTimeout(timer);show("");renderAll()},err);
  db.collection("santiyeler").onSnapshot(snap=>{S.santiye=snap.docs.map(x=>({id:x.id,...x.data()}));renderAll()},err);
  db.collection("durum").onSnapshot(snap=>{const o={};snap.docs.forEach(x=>o[x.id]=x.data());S.durum=o;renderOzet();renderAraclar();renderSantiye()},err);

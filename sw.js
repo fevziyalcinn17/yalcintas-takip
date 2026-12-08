@@ -1,5 +1,5 @@
 // Uygulama dosyalarını telefonda saklar; internet yokken de açılır.
-const CACHE = "yalcintas-v5";
+const CACHE = "yalcintas-v6";
 const FILES = ["./", "index.html", "config.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
