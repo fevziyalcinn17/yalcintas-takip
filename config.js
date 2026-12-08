@@ -1,13 +1,12 @@
 // Yalçıntaş Hafriyat – ayarlar
-// 1) Firebase konsolundan aldığınız bilgileri aşağıya yapıştırın (README.md, Adım 1).
 window.FIREBASE_CONFIG = {
-  apiKey: "BURAYA_API_KEY",
-  authDomain: "PROJE-ADI.firebaseapp.com",
-  projectId: "PROJE-ADI",
-  storageBucket: "PROJE-ADI.appspot.com",
-  messagingSenderId: "000000000000",
-  appId: "1:000000000000:web:0000000000000000"
+  apiKey: "AIzaSyBPWjM8nT-d3R2jEcnAmV5Mcu8ypHyHkUY",
+  authDomain: "yalcintas-takip.firebaseapp.com",
+  projectId: "yalcintas-takip",
+  storageBucket: "yalcintas-takip.firebasestorage.app",
+  messagingSenderId: "55439151229",
+  appId: "1:55439151229:web:327db8d172ccf98bb36114"
 };
 
-// 2) Personelin uygulamaya girerken yazacağı şirket şifresi. Kendinize göre değiştirin.
+// Personelin uygulamaya girerken yazacağı şirket şifresi.
 window.SIRKET_SIFRE = "1717";
